@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Hologram Protocol CLI: encode | decode | demo | bench.
+
+Exit codes: 0 success, 2 usage error, 1 runtime error (missing/corrupt
+shards, unreadable files, hash mismatch, ...).
+
+Examples:
+    bin/hologram encode report.pdf --k 4 --n 6 --out report.holo.d
+    bin/hologram decode report.holo.d/manifest.json report.holo.d/shard-*.holo --out report.pdf
+    bin/hologram decode report.holo.d --out report.pdf   # auto-discover shards
+    bin/hologram demo
+    bin/hologram bench
+
+Pure-Python GF(256) math is slow; this suits small files / research, not
+production storage.
+"""
+
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+from pathlib import Path
+
+# Make `import hologram` work when run as bin/hologram from anywhere:
+# sys.path[0] is bin/, so add the repository root (its parent).
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if (_REPO_ROOT / "hologram" / "__init__.py").exists():
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from hologram import Manifest, Shard, reconstruct, split  # noqa: E402
+
+
+def _cmd_encode(args: argparse.Namespace) -> int:
+    source = Path(args.file)
+    content = source.read_bytes()
+    manifest, shards = split(content, args.k, args.n)
+    out_dir = Path(args.out) if args.out else Path(f"{source.name}.holo.d")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "manifest.json").write_text(manifest.to_json() + "\n", encoding="utf-8")
+    for shard in shards:
+        (out_dir / f"shard-{shard.index:03d}.holo").write_bytes(shard.to_bytes())
+    print(
+        f"encoded {source} ({len(content)} bytes) -> {out_dir}/ "
+        f"manifest.json + {manifest.n} shards "
+        f"(k={manifest.k}, n={manifest.n}, shard_len={manifest.shard_len}, "
+        f"content_id={manifest.content_id.hex()}); "
+        f"any {manifest.k} shards reconstruct the original"
+    )
+    return 0
+
+
+def _cmd_decode(args: argparse.Namespace) -> int:
+    first = Path(args.manifest)
+    shard_paths = [Path(p) for p in args.shards]
+    if first.is_dir():
+        manifest_path = first / "manifest.json"
+        if not shard_paths:
+            shard_paths = sorted(first.glob("shard-*.holo"))
+    else:
+        manifest_path = first
+        if not shard_paths:
+            shard_paths = sorted(manifest_path.parent.glob("shard-*.holo"))
+    manifest = Manifest.from_json(manifest_path.read_text(encoding="utf-8"))
+    if not shard_paths:
+        raise ValueError("no shard files given and none found beside the manifest")
+    shards = [Shard.from_bytes(p.read_bytes()) for p in shard_paths]
+    content = reconstruct(manifest, shards)
+    out = Path(args.out) if args.out else Path("reconstructed.bin")
+    out.write_bytes(content)
+    print(
+        f"decoded {len(shards)} shard file(s) -> {out} ({len(content)} bytes, "
+        f"sha256 verified, content_id={manifest.content_id.hex()})"
+    )
+    return 0
+
+
+def _cmd_demo(args: argparse.Namespace) -> int:
+    message = (
+        b"Any fragment reconstructs the whole. "
+        b"This message was split into coded shards; some were lost, "
+        b"and the survivors rebuilt it exactly."
+    )
+    manifest, shards = split(message, args.k, args.n)
+    # Lose every shard except a scattered k of them (prefer parity shards
+    # when possible so the demo exercises real decoding, not just copying).
+    keep = list(range(manifest.n - 1, -1, -1))[: manifest.k]
+    kept = [shards[i] for i in sorted(keep)]
+    lost = [i for i in range(manifest.n) if i not in keep]
+    print(f"original ({len(message)} bytes): {message.decode()}")
+    print(
+        f"split into n={manifest.n} shards (k={manifest.k}, "
+        f"shard_len={manifest.shard_len} bytes each, "
+        f"content_id={manifest.content_id.hex()})"
+    )
+    print(f"lost shards: {lost}")
+    print(f"kept shards: {sorted(keep)}")
+    # Round-trip through the wire format, as a real fetch would.
+    wire = [Shard.from_bytes(s.to_bytes()) for s in kept]
+    recovered = reconstruct(manifest, wire)
+    print(f"recovered ({len(recovered)} bytes): {recovered.decode()}")
+    if recovered != message:
+        print("demo FAILED: recovered bytes differ", file=sys.stderr)
+        return 1
+    print("demo OK: exact reconstruction from surviving shards (sha256 verified)")
+    return 0
+
+
+def _cmd_bench(rest: list[str]) -> int:
+    bench = _REPO_ROOT / "bench" / "benchmark.py"
+    if not bench.exists():
+        print(
+            "bench/benchmark.py is not present in this checkout yet "
+            "(it lands with the benchmark slice); nothing to run.",
+            file=sys.stderr,
+        )
+        return 2
+    completed = subprocess.run([sys.executable, str(bench), *rest], check=False)
+    return completed.returncode
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="hologram",
+        description=(
+            "Erasure-coded content: split a file into n coded shards, "
+            "rebuild it from any k. Pure-Python GF(256); small files / "
+            "research, not production storage."
+        ),
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_encode = sub.add_parser("encode", help="file -> manifest.json + shard files")
+    p_encode.add_argument("file", help="file to encode")
+    p_encode.add_argument("--k", type=int, default=4, help="shards needed (default 4)")
+    p_encode.add_argument("--n", type=int, default=6, help="shards produced (default 6)")
+    p_encode.add_argument(
+        "--out", help="output directory (default <file>.holo.d)"
+    )
+
+    p_decode = sub.add_parser("decode", help="manifest + shard files -> original file")
+    p_decode.add_argument(
+        "manifest", help="manifest.json path, or a directory containing one"
+    )
+    p_decode.add_argument(
+        "shards",
+        nargs="*",
+        help="shard files (default: shard-*.holo beside the manifest)",
+    )
+    p_decode.add_argument("--out", help="output file (default reconstructed.bin)")
+
+    p_demo = sub.add_parser("demo", help="self-contained round-trip with shard loss")
+    p_demo.add_argument("--k", type=int, default=4, help="shards needed (default 4)")
+    p_demo.add_argument("--n", type=int, default=6, help="shards produced (default 6)")
+
+    sub.add_parser("bench", help="run bench/benchmark.py if present")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    # bench forwards any extra arguments to bench/benchmark.py verbatim.
+    if argv and argv[0] == "bench":
+        if any(a in ("-h", "--help") for a in argv[1:]):
+            print("usage: hologram bench [benchmark args...]")
+            return 0
+        return _cmd_bench(argv[1:])
+    parser = build_parser()
+    args = parser.parse_args(argv)  # argparse exits 2 on usage error
+    handlers = {"encode": _cmd_encode, "decode": _cmd_decode, "demo": _cmd_demo}
+    try:
+        return handlers[args.command](args)
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
