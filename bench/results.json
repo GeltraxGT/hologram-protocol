@@ -2,8 +2,7 @@
   "benchmark": "hologram-protocol vs replication",
   "seed": 20261212,
   "quick": false,
-  "status": "PARTIAL: core hologram package (Slice A) not yet merged in this clone; loss-model simulation below was actually run (it needs no core). Overhead/timing rows are NOT measured yet and are intentionally empty rather than fabricated -- run `python3 bench/benchmark.py` after Slice A merges to regenerate this file in full.",
-  "methodology": "Monte Carlo loss simulation with random.Random(seed); analytic binomial/replica probabilities alongside. Overhead/timing methodology is in bench/benchmark.py (serialized shard bytes incl. 36B/shard wire metadata; wall-clock medians, parity-heavy decode).",
+  "methodology": "Monte Carlo loss simulation with random.Random(seed); analytic binomial/replica probabilities reported alongside for cross-check. Overhead measured from actual serialized shard bytes (headers included). Timing = wall-clock median of repeats, parity-heavy decode subset, round-trip verified. Content is deterministic pseudo-random bytes from the seed.",
   "assumptions": [
     "Independent per-holder loss: each holder (one shard, or one full replica) is lost independently with probability p. Correlated failures (same rack/provider/jurisdiction) are NOT modelled and would hurt both schemes.",
     "Equal storage overhead: replication uses r = round(n/k) full copies, so replica overhead r is compared against hologram overhead n/k; the actual overheads are reported per row (they are exactly equal when k divides n, which holds for every (k, n) benchmarked here).",
@@ -15,7 +14,7 @@
   "environment": {
     "python": "3.12.3",
     "platform": "Linux-7.0.0-56-generic-x86_64-with-glibc2.39",
-    "note": "Pure-Python GF(256), stdlib only; small files/research, not production storage."
+    "note": "Pure-Python GF(256), stdlib only; timings are machine-dependent and suit small files/research, not production storage."
   },
   "loss": {
     "independent_loss": [
@@ -413,6 +412,176 @@
       }
     ]
   },
-  "overhead": [],
-  "timing": []
+  "overhead": [
+    {
+      "content_bytes": 256,
+      "k": 4,
+      "n": 8,
+      "shard_wire_bytes_each": 100,
+      "total_shard_bytes": 800,
+      "wire_metadata_bytes_total": 288,
+      "overhead_ratio_total_over_content": 3.125,
+      "coding_overhead_n_over_k": 2.0,
+      "replication_bytes_equal_overhead": 512
+    },
+    {
+      "content_bytes": 256,
+      "k": 4,
+      "n": 12,
+      "shard_wire_bytes_each": 100,
+      "total_shard_bytes": 1200,
+      "wire_metadata_bytes_total": 432,
+      "overhead_ratio_total_over_content": 4.6875,
+      "coding_overhead_n_over_k": 3.0,
+      "replication_bytes_equal_overhead": 768
+    },
+    {
+      "content_bytes": 256,
+      "k": 8,
+      "n": 16,
+      "shard_wire_bytes_each": 68,
+      "total_shard_bytes": 1088,
+      "wire_metadata_bytes_total": 576,
+      "overhead_ratio_total_over_content": 4.25,
+      "coding_overhead_n_over_k": 2.0,
+      "replication_bytes_equal_overhead": 512
+    },
+    {
+      "content_bytes": 1024,
+      "k": 4,
+      "n": 8,
+      "shard_wire_bytes_each": 292,
+      "total_shard_bytes": 2336,
+      "wire_metadata_bytes_total": 288,
+      "overhead_ratio_total_over_content": 2.28125,
+      "coding_overhead_n_over_k": 2.0,
+      "replication_bytes_equal_overhead": 2048
+    },
+    {
+      "content_bytes": 1024,
+      "k": 4,
+      "n": 12,
+      "shard_wire_bytes_each": 292,
+      "total_shard_bytes": 3504,
+      "wire_metadata_bytes_total": 432,
+      "overhead_ratio_total_over_content": 3.421875,
+      "coding_overhead_n_over_k": 3.0,
+      "replication_bytes_equal_overhead": 3072
+    },
+    {
+      "content_bytes": 1024,
+      "k": 8,
+      "n": 16,
+      "shard_wire_bytes_each": 164,
+      "total_shard_bytes": 2624,
+      "wire_metadata_bytes_total": 576,
+      "overhead_ratio_total_over_content": 2.5625,
+      "coding_overhead_n_over_k": 2.0,
+      "replication_bytes_equal_overhead": 2048
+    },
+    {
+      "content_bytes": 16384,
+      "k": 4,
+      "n": 8,
+      "shard_wire_bytes_each": 4132,
+      "total_shard_bytes": 33056,
+      "wire_metadata_bytes_total": 288,
+      "overhead_ratio_total_over_content": 2.017578125,
+      "coding_overhead_n_over_k": 2.0,
+      "replication_bytes_equal_overhead": 32768
+    },
+    {
+      "content_bytes": 16384,
+      "k": 4,
+      "n": 12,
+      "shard_wire_bytes_each": 4132,
+      "total_shard_bytes": 49584,
+      "wire_metadata_bytes_total": 432,
+      "overhead_ratio_total_over_content": 3.0263671875,
+      "coding_overhead_n_over_k": 3.0,
+      "replication_bytes_equal_overhead": 49152
+    },
+    {
+      "content_bytes": 16384,
+      "k": 8,
+      "n": 16,
+      "shard_wire_bytes_each": 2084,
+      "total_shard_bytes": 33344,
+      "wire_metadata_bytes_total": 576,
+      "overhead_ratio_total_over_content": 2.03515625,
+      "coding_overhead_n_over_k": 2.0,
+      "replication_bytes_equal_overhead": 32768
+    },
+    {
+      "content_bytes": 65536,
+      "k": 4,
+      "n": 8,
+      "shard_wire_bytes_each": 16420,
+      "total_shard_bytes": 131360,
+      "wire_metadata_bytes_total": 288,
+      "overhead_ratio_total_over_content": 2.00439453125,
+      "coding_overhead_n_over_k": 2.0,
+      "replication_bytes_equal_overhead": 131072
+    },
+    {
+      "content_bytes": 65536,
+      "k": 4,
+      "n": 12,
+      "shard_wire_bytes_each": 16420,
+      "total_shard_bytes": 197040,
+      "wire_metadata_bytes_total": 432,
+      "overhead_ratio_total_over_content": 3.006591796875,
+      "coding_overhead_n_over_k": 3.0,
+      "replication_bytes_equal_overhead": 196608
+    },
+    {
+      "content_bytes": 65536,
+      "k": 8,
+      "n": 16,
+      "shard_wire_bytes_each": 8228,
+      "total_shard_bytes": 131648,
+      "wire_metadata_bytes_total": 576,
+      "overhead_ratio_total_over_content": 2.0087890625,
+      "coding_overhead_n_over_k": 2.0,
+      "replication_bytes_equal_overhead": 131072
+    }
+  ],
+  "timing": [
+    {
+      "content_bytes": 1024,
+      "k": 4,
+      "n": 8,
+      "repeats": 20,
+      "decode_subset": "last k shards (parity-heavy)",
+      "encode_median_seconds": 0.00015724599995792232,
+      "decode_median_seconds": 0.0001983780000500701,
+      "encode_bytes_per_second": 6512089.339468181,
+      "decode_bytes_per_second": 5161862.70524728,
+      "round_trip_verified": true
+    },
+    {
+      "content_bytes": 16384,
+      "k": 4,
+      "n": 8,
+      "repeats": 5,
+      "decode_subset": "last k shards (parity-heavy)",
+      "encode_median_seconds": 0.0005489339999940057,
+      "decode_median_seconds": 0.0005752629999733472,
+      "encode_bytes_per_second": 29846939.705281347,
+      "decode_bytes_per_second": 28480886.135140095,
+      "round_trip_verified": true
+    },
+    {
+      "content_bytes": 65536,
+      "k": 4,
+      "n": 8,
+      "repeats": 3,
+      "decode_subset": "last k shards (parity-heavy)",
+      "encode_median_seconds": 0.0013564369999130577,
+      "decode_median_seconds": 0.0021637280000277315,
+      "encode_bytes_per_second": 48314813.002152406,
+      "decode_bytes_per_second": 30288465.09319104,
+      "round_trip_verified": true
+    }
+  ]
 }
