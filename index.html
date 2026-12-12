@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hologram Protocol — shatter a page, rebuild from fragments</title>
+<meta name="description" content="In-browser simulation of Reed–Solomon erasure coding over GF(256): split text into n shards, lose up to n-k, rebuild from any k.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='12' height='12' fill='%232f6f5e'/%3E%3Crect x='17' y='3' width='12' height='12' fill='%23c98a2d'/%3E%3Crect x='3' y='17' width='12' height='12' fill='%23c98a2d'/%3E%3Crect x='17' y='17' width='12' height='12' fill='%232f6f5e' opacity='.45'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="web/style.css">
+</head>
+<body>
+<div id="loading" role="status" aria-live="polite">
+  <p>Loading the Hologram Protocol demo…</p>
+</div>
+
+<main id="app" hidden>
+  <header>
+    <h1>Hologram Protocol</h1>
+    <p class="tagline">Shatter a page, rebuild from fragments.</p>
+    <p class="sim-label"><strong>In-browser simulation.</strong> This page really
+    encodes and decodes with systematic Reed–Solomon over GF(256)
+    (polynomial 0x11d, generator 2) in JavaScript — the same math as the
+    Python library — but nothing leaves your browser and no shards are
+    fetched from anyone. Research example: pure GF math is slow and suits
+    small inputs, not production storage.</p>
+  </header>
+
+  <section aria-labelledby="step1">
+    <h2 id="step1">1. Pick a page</h2>
+    <label for="preset">Preset text</label>
+    <select id="preset">
+      <option value="0">A short note</option>
+      <option value="1">A hologram, explained</option>
+      <option value="2">Numbers and symbols</option>
+    </select>
+    <label for="input-text">Or edit the text yourself</label>
+    <textarea id="input-text" rows="4" maxlength="600"></textarea>
+    <p class="hint"><span id="input-bytes">0</span> bytes (UTF-8). Keep it short — this is a teaching demo.</p>
+  </section>
+
+  <section aria-labelledby="step2">
+    <h2 id="step2">2. Choose k and n</h2>
+    <p>Split into <strong>n</strong> shards; any <strong>k</strong> of them rebuild the
+    original, so you can lose up to <strong>n − k</strong>.</p>
+    <div class="sliders">
+      <div>
+        <label for="k-slider">k — shards needed to rebuild: <output id="k-value" for="k-slider">4</output></label>
+        <input type="range" id="k-slider" min="1" max="12" step="1" value="4">
+      </div>
+      <div>
+        <label for="n-slider">n — total shards created: <output id="n-value" for="n-slider">7</output></label>
+        <input type="range" id="n-slider" min="1" max="16" step="1" value="7">
+      </div>
+    </div>
+    <dl class="counters" aria-label="Overhead counters">
+      <div><dt>Erasure-coding overhead</dt><dd id="counter-overhead">—</dd></div>
+      <div><dt>Replication to survive the same losses</dt><dd id="counter-replication">—</dd></div>
+      <div><dt>Shards you can lose</dt><dd id="counter-losable">—</dd></div>
+    </dl>
+    <button id="shatter-btn" type="button">Shatter into shards</button>
+  </section>
+
+  <section aria-labelledby="step3">
+    <h2 id="step3">3. Lose some shards</h2>
+    <p id="shard-status" role="status" aria-live="polite">No shards yet — shatter the page first.</p>
+    <div id="shard-grid" class="shard-grid"></div>
+    <p class="hint">Click a shard (or Tab to it and press Enter) to lose it; click again to restore it.
+    The first k shards are the data itself (systematic); the rest are parity.</p>
+  </section>
+
+  <section aria-labelledby="step4">
+    <h2 id="step4">4. Rebuild</h2>
+    <button id="rebuild-btn" type="button" disabled>Rebuild from surviving shards</button>
+    <p id="rebuild-status" role="status" aria-live="polite">Nothing to rebuild yet.</p>
+    <label for="output-text">Reconstructed text</label>
+    <textarea id="output-text" rows="4" readonly placeholder="The rebuilt page will appear here."></textarea>
+    <dl class="counters" aria-label="Verification">
+      <div><dt>Original checksum (SHA-256, first 16 hex)</dt><dd id="hash-original">—</dd></div>
+      <div><dt>Rebuilt checksum (SHA-256, first 16 hex)</dt><dd id="hash-rebuilt">—</dd></div>
+      <div><dt>Verification</dt><dd id="hash-status">Not rebuilt yet</dd></div>
+    </dl>
+  </section>
+
+  <footer>
+    <p>Any k of n shards rebuild the whole — that is the hologram property.
+    Corruption is detected by checksum, never silently decoded into wrong bytes.</p>
+  </footer>
+</main>
+<script src="web/hologram.js"></script>
+</body>
+</html>
